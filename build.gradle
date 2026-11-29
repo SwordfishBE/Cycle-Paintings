@@ -81,3 +81,9 @@ tasks.named('processGametestResources') {
     }
 }
 jar { from('LICENSE') { rename { licenseName } } }
+
+// Do not upgrade or reuse test worlds from a different Minecraft snapshot.
+def testMinecraftVersion = project.minecraft_version
+loom.runs.named('gameTest') {
+    runDir "build/run/gameTest-${testMinecraftVersion}"
+}

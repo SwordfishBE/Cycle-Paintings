@@ -33,7 +33,7 @@ public final class CyclePaintingsModMenu implements ModMenuApi {
     }
 
     static Screen notice(Screen parent, String text) {
-        return notice(parent, Component.literal("[Cycle Paintings] " + text));
+        return notice(parent, Component.literal(text));
     }
 
     static Screen notice(Screen parent, Component message) {

@@ -189,7 +189,7 @@ public class CyclePaintingsGameTests {
     @GameTest
     public void reloadCommandPermissionsFeedbackAndFailure(GameTestHelper h) throws Exception {
         var server = h.getLevel().getServer();
-        var dispatcher = server.getCommands().getDispatcher();
+        var commands = server.getCommands();
         var messages = new ArrayList<String>();
         var output = new net.minecraft.commands.CommandSource() {
             public void sendSystemMessage(net.minecraft.network.chat.Component message) { messages.add(message.getString()); }
@@ -199,28 +199,37 @@ public class CyclePaintingsGameTests {
         };
         var source = server.createCommandSourceStack().withSource(output)
                 .withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER);
-        try {
-            dispatcher.execute("cycle_paintings reload", source.withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.ALL));
-            h.fail("Non-operators must not be allowed to reload");
-        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) {
-            // Permission failures should prevent command execution entirely.
-        }
+        int[] result = {-1};
+        var observedSource = source.withCallback((success, value) -> result[0] = value);
         var path = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("cycle_paintings.json");
         byte[] original = Files.readAllBytes(path);
         try {
             Files.writeString(path, "{\"ignorePaintingsInCycleIdentifier\":\"minecraft,cycle_paintings-test\"}");
-            h.assertTrue(dispatcher.execute("cycle_paintings reload", source) == 1, "Operator reload succeeds");
+            var before = CyclePaintings.cycle(h.getLevel());
+            for (var denied : List.of(net.minecraft.server.permissions.LevelBasedPermissionSet.ALL,
+                    net.minecraft.server.permissions.LevelBasedPermissionSet.MODERATOR)) {
+                messages.clear();
+                commands.performPrefixedCommand(observedSource.withPermission(denied), "/cycle_paintings reload");
+                h.assertTrue(!messages.isEmpty() && messages.stream().noneMatch(message -> message.startsWith("[Cycle Paintings]")),
+                        "Minecraft rejects a reload below operator level 2");
+                h.assertTrue(CyclePaintings.cycle(h.getLevel()) == before, "Denied reload must leave the active cycle unchanged");
+            }
+            result[0] = -1;
+            commands.performPrefixedCommand(observedSource, "/cycle_paintings reload");
+            h.assertTrue(result[0] == 1, "Operator reload succeeds");
             h.assertTrue(messages.getLast().equals("[Cycle Paintings] Configuration reloaded."), "Success feedback has required prefix");
             h.assertTrue(CyclePaintings.cycle(h.getLevel()).next(group(h).getFirst(), false) == null, "Changed exclusions take effect immediately");
             var active = CyclePaintings.cycle(h.getLevel());
             Files.writeString(path, "{ invalid");
-            h.assertTrue(dispatcher.execute("cycle_paintings reload", source) == 0, "Invalid config returns failure");
+            result[0] = -1;
+            commands.performPrefixedCommand(observedSource, "/cycle_paintings reload");
+            h.assertTrue(result[0] == 0, "Invalid config returns failure");
             h.assertTrue(messages.getLast().startsWith("[Cycle Paintings] Reload failed."), "Failure feedback has required prefix");
             h.assertTrue(CyclePaintings.cycle(h.getLevel()) == active, "Failed reload keeps previous settings");
             h.assertTrue(Files.readString(path).equals("{ invalid"), "Failed reload preserves file");
         } finally {
             Files.write(path, original);
-            dispatcher.execute("cycle_paintings reload", source);
+            commands.performPrefixedCommand(source, "/cycle_paintings reload");
         }
         h.succeed();
     }

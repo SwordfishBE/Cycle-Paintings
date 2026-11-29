@@ -13,6 +13,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -39,7 +41,7 @@ public final class CyclePaintings implements ModInitializer {
         UseBlockCallback.EVENT.register(FastPaintingsCompat::interact);
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 dispatcher.register(Commands.literal(MOD_ID)
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         .then(Commands.literal("reload").executes(context -> {
                             var source = context.getSource();
                             if (reload(source.getServer())) {
@@ -76,11 +78,11 @@ public final class CyclePaintings implements ModInitializer {
             ModConfig.save(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"), edited);
             if (server != null) CYCLES.put(server, replacement);
             return Component.literal(server == null
-                    ? "[Cycle Paintings] Configuration saved. Changes apply when you open a singleplayer world."
-                    : "[Cycle Paintings] Configuration saved and applied.");
+                    ? "Configuration saved. Changes apply when you open a singleplayer world."
+                    : "Configuration saved and applied.");
         } catch (java.io.IOException | RuntimeException exception) {
             LOGGER.warn("[Cycle Paintings] Could not save configuration. Previous settings remain active.", exception);
-            return Component.literal("[Cycle Paintings] Could not save configuration. Previous settings remain active; check the log.");
+            return Component.literal("Could not save configuration. Previous settings remain active; check the log.");
         }
     }
 
